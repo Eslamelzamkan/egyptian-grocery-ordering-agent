@@ -1,0 +1,7 @@
+Model Name,Provider,Task Pass Rate (%),Tool-Call Error Rate (%),Avg LLM Latency (ms),Avg Search Latency (ms),Avg Total Latency (ms),Avg Tokens / Order,Est. Cost / 1k Orders (USD),Est. Cost / 1k Orders (EGP),Status / Notes
+gemini-3.5-flash-lite,gemini_sdk,90.0%,0.0%,1522.0,417.5,2289.0,21667,$1.7850,89.25 EGP,Recommended: Top performer with fast < 2.3s turn latency & zero hallucinations
+qwen/qwen3.8-27b,groq,70.0%,0.0%,12414.3,373.6,13142.2,24170,$5.2420,262.10 EGP,Strong disambiguation but higher turn latency on Groq (~12.4s LLM)
+openai/gpt-oss-120b,groq,60.0%,0.0%,3368.2,561.3,4373.8,19551,$10.1570,507.85 EGP,Accurate tool calls but occasionally terse/silent on multi-item requests
+gemini-2.5-flash,gemini_sdk,40.0%,0.0%,540.7,306.9,2047.3,9272,$1.4870,74.35 EGP,Ultra-fast (540ms LLM); pass rate constrained by Free Tier 5 RPM limit
+gemini-3.1-flash-lite,gemini_sdk,20.0%,0.0%,5451.9,507.5,21295.7,4544,$0.3640,18.20 EGP,Temporary upstream Google API 503/504 high demand spikes
+gemini-3.8-flash,gemini_sdk,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,Temporary 503 UNAVAILABLE on Google AI Studio endpoint

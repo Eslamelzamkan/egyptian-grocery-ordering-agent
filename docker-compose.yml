@@ -1,0 +1,74 @@
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_postgres_pw}
+      POSTGRES_DB: product_ai_training
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./sql/00_schema_and_seed.sql:/docker-entrypoint-initdb.d/00_schema_and_seed.sql:ro
+      - ./sql/01_enable_pgvector_and_trgm_extensions.sql:/docker-entrypoint-initdb.d/01_enable_pgvector_and_trgm_extensions.sql:ro
+      - ./sql/03_demo_cart_and_orders.sql:/docker-entrypoint-initdb.d/03_demo_cart_and_orders.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d product_ai_training"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  indexer:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-demo_postgres_pw}@db:5432/product_ai_training
+      EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-intfloat/multilingual-e5-base}
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "python src/arabic_english_text_normalizer.py &&
+             python src/build_product_embeddings_index.py"
+    restart: "no"
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-demo_postgres_pw}@db:5432/product_ai_training
+      EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-intfloat/multilingual-e5-base}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      SESSION_TIMEOUT_HOURS: ${SESSION_TIMEOUT_HOURS:-24}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      indexer:
+        condition: service_completed_successfully
+    command: uvicorn api:app --host 0.0.0.0 --port 8000
+
+  ui:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-demo_postgres_pw}@db:5432/product_ai_training
+      EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-intfloat/multilingual-e5-base}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      SESSION_TIMEOUT_HOURS: ${SESSION_TIMEOUT_HOURS:-24}
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      indexer:
+        condition: service_completed_successfully
+    command: streamlit run demo_whatsapp_ui.py --server.address 0.0.0.0 --server.port 8501 --server.headless true
+
+volumes:
+  pgdata:
+  hf_cache:
